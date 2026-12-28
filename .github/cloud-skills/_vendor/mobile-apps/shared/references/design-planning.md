@@ -1,6 +1,6 @@
 # Design Planning Reference
 
-Shared logic for inferring and planning the visual design system for a Power Apps mobile app. Used by `native-app-planner` (Step 3c) and `setup-datamodel`.
+Shared logic for inferring and planning the visual design system for a Power Apps mobile app. Used by `/create-mobile-app` (screens first: Step 4.1, before screen planning), `native-app-planner` (data model first: Step 3c), and `setup-datamodel`.
 
 Mobile-first rules apply throughout — no CSS variables, no Google Fonts, no keyframes. Everything maps to Tamagui tokens, `expo-font`, and `react-native-reanimated`.
 
@@ -8,7 +8,11 @@ Mobile-first rules apply throughout — no CSS variables, no Google Fonts, no ke
 
 ## Default Stack
 
-The bundled Expo template already ships a complete, production-ready design baseline. **If no design keywords are detected and the user did not specify an aesthetic, use the default and skip Step 3c's confirmation question entirely.**
+Use the acquired app's installed Host/Tamagui configuration as its design
+baseline, not the plugin's legacy bundled fixture. Design defaults are not
+production or native-compatibility qualification. **If no design keywords are
+detected and the user did not specify an aesthetic, use the app's default and
+skip Step 3c's confirmation question entirely.**
 
 | Layer | Default | Where it lives |
 |---|---|---|
@@ -37,11 +41,12 @@ Scan requirements and wizard answers. Map matches to design decisions.
 | "minimal", "clean", "simple" | Reinforce default — no changes |
 | "professional", "corporate", "business" | Reinforce default — no changes |
 | custom font name (e.g. "use Outfit", "we use DM Sans") | Install that font via `expo-font` |
-| "no animations", "reduce motion" | Disable all animations, add `reduceMotion` config |
+| "no animations" | Disable animations |
+| "reduce motion" | Remove translation/scale/overshoot; retain gentle state feedback per shared motion guidance |
 
-### Industry detection
+### Industry and default look
 
-Also scan for industry signals and record the industry in `## Design`. This drives visual language, emotional design, and density decisions per [mobile-design-philosophy.md](mobile-design-philosophy.md) Sections 7 and 12.
+Match who uses the app and what they do in it (not brittle keyword matches alone) — follow [Choosing a default](../../skills/design-system/references/vibe/design-directions.md#choosing-a-default) for the look, and record the domain/industry in `## Design` to drive visual language, copy tone, and density per [mobile-design-philosophy.md](mobile-design-philosophy.md) Sections 7 and 12.
 
 | If requirements mention… | Industry | Visual language |
 |---|---|---|
@@ -50,8 +55,10 @@ Also scan for industry signals and record the industry in `## Design`. This driv
 | "health", "wellness", "patient", "medical", "clinic", "care" | Healthcare | Warm approachable palette, friendly type, compassionate microcopy |
 | "learning", "education", "course", "student", "training", "quiz" | Education | Bright playful palette, gamification, streak/progress patterns |
 | "productivity", "tasks", "projects", "workflow", "CRM", "tickets" | Productivity | Minimal near-monochrome, dense layout, strong grid, quick-actions |
-| "sales", "catalog", "products", "orders", "inventory", "retail" | E-commerce | Brand-forward color, product imagery, frictionless CTAs |
+| "shop", "store", "catalog", "products", "retail", "menu", "booking", when customers browse or buy | E-commerce | Brand-forward color, product imagery, frictionless CTAs |
 | "IoT", "sensors", "telemetry", "dashboard", "monitoring" | Tech / IoT | Dark option with accent gradients, data-dense cards, real-time indicators |
+
+Read the signal from the person's job, not the word alone. Staff who count stock or prepare orders are Field / Ops, and a sales team's pipeline is Productivity.
 
 If no industry signal is detected, default to **Productivity** (the most common Power Platform use case).
 
@@ -149,7 +156,7 @@ Only used when deviating from default. Map the user's aesthetic + mood to concre
 
 **Font installation:**
 - `@tamagui/font-inter` / `@tamagui/font-mono` — already listed as optional deps in template, add to `tamagui.config.ts`
-- Custom fonts (Nunito, Playfair, etc.) — `npx expo install expo-font`, add to `app/_layout.tsx` `useFonts()`
+- Custom fonts (Nunito, Playfair, etc.) — `npx --no-install expo install expo-font`, add to `app/_layout.tsx` `useFonts()`
 
 ---
 
@@ -188,7 +195,11 @@ Default stack — no customization needed.
 - tamagui-design-system: add-aliases
 ```
 
-> **`add-aliases` mode** — even on the default path, Step 9b applies `skills/design-system/references/tamagui-integration.md` in alias-only mode to add `$surface0`–`$surface3`, `$accentBase`, `$accentSoft`, `$accentDeep`, and `$accentOnAccent` as named theme values over `defaultConfig`. This keeps `tamagui.config.ts` on `defaultConfig` for everything else, but gives the screen-builder a stable semantic contract regardless of whether a custom design system was configured.
+> **`add-aliases` mode** — on the default path, `/create-mobile-app` Step 9.2 (screens first) or Step 9b (data model first) verifies that
+> `tamagui.config.ts` uses the native host's
+> `createPowerAppsTamaguiConfig`. The host factory already provides
+> `$surface0`–`$surface3`, `$accentBase`, `$accentSoft`, `$accentDeep`, and
+> `$accentOnAccent`, so the app does not copy a second alias implementation.
 
 ### If deviating:
 
@@ -266,10 +277,12 @@ per-screen specs so the builder knows which sections to apply.
 
 ## Execution Mapping
 
-| `## Design` says | Step 9b action |
+| `## Design` says | `/create-mobile-app` Step 9.2 / Step 9b action |
 |---|---|
-| `tamagui-design-system: add-aliases` | **Always run** — apply `skills/design-system/references/tamagui-integration.md` in alias-only mode. This is the default path. Adds `$surface0`–`$surface3` and `$accent*` aliases over `defaultConfig`. No brand tokens, no theme overrides. |
+| `tamagui-design-system: add-aliases` | Verify that `tamagui.config.ts` calls `createPowerAppsTamaguiConfig`. The host already supplies the semantic aliases. |
 | `tamagui-design-system: required` | Apply `skills/design-system/references/tamagui-integration.md` with brand tokens + theme from the `## Design` section. |
-| Custom font only (no design-system line) | `npx expo install expo-font` + `useFonts()` in `app/_layout.tsx`. Also apply alias-only mode so semantic tokens exist for the screen-builder. |
+| Custom font only (no design-system line) | `npx --no-install expo install expo-font` + `useFonts()` in `app/_layout.tsx`, preserving the host Tamagui factory. |
 
-**There is no "skip Step 9b" path.** Every plan now includes a `tamagui-design-system` line. `add-aliases` is the minimum — it always runs. `required` runs when there is a custom brand color, custom theme, or non-default font pairing.
+**There is no unchecked Step 9.2 / Step 9b path.** Every plan includes a
+`tamagui-design-system` line. `add-aliases` verifies host ownership; `required`
+applies generated brand tokens.

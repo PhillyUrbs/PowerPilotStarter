@@ -5,6 +5,13 @@
 
 Image examples in this reference use `Image` from `expo-image`, so `source` and `contentFit` are intentional Expo APIs rather than Tamagui Image props.
 
+Match [the installed styling version](tamagui-versioned-authoring.md) before
+using these patterns. V2 samples keep their legacy spelling for old apps; v3
+apps use bare tokens/flat conditions or supported Tailwind classes without
+changing the approved design values. All motion examples follow
+[installed-version, reduced-motion and interruption rules](mobile-gesture-recipes.md#rules);
+app policy overrides decorative effects.
+
 ---
 
 ## 1. Horizontal Scroll Carousel
@@ -127,7 +134,7 @@ const [filters, setFilters] = React.useState({ status: 'all', dateRange: 'all', 
   <XStack flex={1} items="center" bg="$color3" rounded="$3" px="$3" gap="$2">
     <Search size={18} color="$color9" />
     <Input flex={1} placeholder="Search..." value={search}
-      onChange={event => setSearch(event.target?.value ?? event.nativeEvent?.text ?? '')}
+      onChangeText={setSearch}
       bg="transparent" borderWidth={0} px="$0" />
   </XStack>
   <Button size="$3" icon={SlidersHorizontal} chromeless onPress={() => setShowFilters(true)}>
@@ -279,31 +286,33 @@ Used for: finance, enterprise, health — any app with auth sessions.
 
 ---
 
-## 8. Offline Sync Queue UI
+## 8. App-Owned Sync Queue UI
 
-Used for: field apps, any app that works without connectivity.
+Use this pattern only for an approved product requirement backed by a real
+app-owned sync queue API. Mobile Offline Profile configuration is governed by
+[`connectivity-intent-ownership.md`](connectivity-intent-ownership.md).
 
 ```tsx
 // Sync status bar — sticky at top of list screens
 {pendingCount > 0 && (
-  <XStack bg="$yellow3" px="$4" py="$2" items="center" justify="space-between">
+  <XStack bg="$statusPendingBg" px="$4" py="$2" items="center" justify="space-between">
     <XStack items="center" gap="$2">
-      <CloudOff size={16} color="$yellow10" />
-      <Text fontSize="$2" color="$yellow10" fontWeight="600">
+      <CloudOff size={16} color="$statusPending" />
+      <Text fontSize="$2" color="$statusPending" fontWeight="600">
         {pendingCount} changes pending sync
       </Text>
     </XStack>
     <Button size="$2" chromeless onPress={retrySync}>
-      <Text fontSize="$2" color="$yellow10" fontWeight="600">Retry</Text>
+      <Text fontSize="$2" color="$statusPending" fontWeight="600">Retry</Text>
     </Button>
   </XStack>
 )}
 
 // Per-item sync indicator in list rows
 <XStack items="center" gap="$1">
-  {item.syncStatus === 'pending' && <CloudOff size={12} color="$yellow10" />}
-  {item.syncStatus === 'syncing' && <RefreshCw size={12} color="$blue10" />}
-  {item.syncStatus === 'failed' && <AlertTriangle size={12} color="$red10" />}
+  {item.syncStatus === 'pending' && <CloudOff size={12} color="$statusPending" />}
+  {item.syncStatus === 'syncing' && <RefreshCw size={12} color="$statusInProgress" />}
+  {item.syncStatus === 'failed' && <AlertTriangle size={12} color="$statusOverdue" />}
 </XStack>
 ```
 
@@ -317,17 +326,17 @@ Used for: field apps, health alerts, system warnings. Pinned above scrollable co
 // Pinned at top, above ScrollView
 {activeAlert && (
   <XStack
-    bg={activeAlert.severity === 'critical' ? '$red3' : '$yellow3'}
+    bg={activeAlert.severity === 'critical' ? '$statusOverdueBg' : '$statusPendingBg'}
     px="$4" py="$3" items="center" gap="$3">
     <AlertTriangle size={20}
-      color={activeAlert.severity === 'critical' ? '$red10' : '$yellow10'} />
+      color={activeAlert.severity === 'critical' ? '$statusOverdue' : '$statusPending'} />
     <YStack flex={1}>
       <Text fontWeight="700" fontSize="$2"
-        color={activeAlert.severity === 'critical' ? '$red10' : '$yellow10'}>
+        color={activeAlert.severity === 'critical' ? '$statusOverdue' : '$statusPending'}>
         {activeAlert.title}
       </Text>
       <Text fontSize="$1"
-        color={activeAlert.severity === 'critical' ? '$red9' : '$yellow9'}>
+        color={activeAlert.severity === 'critical' ? '$statusOverdue' : '$statusPending'}>
         {activeAlert.message}
       </Text>
     </YStack>
@@ -352,7 +361,7 @@ Used for: field data entry with gloved hands, accessibility.
 ```tsx
 <XStack items="center" gap="$2">
   <Input flex={1} placeholder="Enter notes..." value={value}
-    onChange={event => onChange(event.target?.value ?? event.nativeEvent?.text ?? '')} />
+    onChangeText={onChange} />
   <Button size="$3" circular chromeless
     icon={isListening ? MicOff : Mic}
     color={isListening ? '$red10' : '$color9'}
@@ -729,7 +738,7 @@ function ValidatedInput({ label, value, onChange, validate, successMessage }) {
         borderWidth={result ? 2 : 0}
         borderColor={result?.valid ? '$green8' : result ? '$red8' : 'transparent'}>
         <Input flex={1} value={value}
-          onChange={event => onChange(event.target?.value ?? event.nativeEvent?.text ?? '')}
+          onChangeText={onChange}
           onBlur={() => setTouched(true)}
           bg="transparent" borderWidth={0} />
         {result?.valid && <CheckCircle2 size={18} color="$green10" />}
@@ -1060,7 +1069,7 @@ Used for: retail, lifestyle, brand-heavy consumer apps (Nike, Airbnb style).
 
 ## 26. Content Discovery Feed (Netflix / Spotify style)
 
-Used for: streaming, media, e-commerce — any app where content browsing IS the home screen.
+Used for: a browse screen in a streaming or media app. Home itself follows [mobile-design-philosophy.md#home-screen](mobile-design-philosophy.md#home-screen), also when people open the app to browse.
 
 ```tsx
 // Hero banner + multiple horizontal category rows
@@ -1074,7 +1083,7 @@ Used for: streaming, media, e-commerce — any app where content browsing IS the
     />
     <YStack position="absolute" b={0} l={0} r={0} p="$5" gap="$3">
       <Text fontSize="$1" fontWeight="700" textTransform="uppercase" letterSpacing={2} color="rgba(255,255,255,0.7)">{hero.category}</Text>
-      <H2 color="white" fontWeight="700" lineHeight={32}>{hero.title}</H2>
+      <H2 color="white" fontWeight="700">{hero.title}</H2>
       <XStack gap="$3" mt="$2">
         <Button size="$4" bg="white" icon={<Play color="black" />}>
           <Button.Text color="black" fontWeight="700">Play</Button.Text>
@@ -1196,7 +1205,7 @@ Used for: ride-hailing, food delivery, field service dispatch — any real-time 
 - ETA in monospace — digits must not shift as the number changes
 - Progress step dots: filled + checkmark for completed, filled for active, empty for future
 - Animate status label changes with `FadeInUp` — user notices the update
-- Driver avatar always visible — makes it feel personal
+- Show who is coming with their name and `AvatarInitials`; use a photo only when the record has one
 
 ---
 
@@ -1204,26 +1213,37 @@ Used for: ride-hailing, food delivery, field service dispatch — any real-time 
 
 Used for: any list where quick actions (delete, archive, snooze) need to be fast.
 
+Use this only in a v2 app whose maker asked for a swipe that acts by itself, and only with Undo. Every other list follows [mobile-gesture-recipes.md](mobile-gesture-recipes.md): the swipe reveals a button.
+
 ```tsx
 import { GestureDetector, Gesture } from 'react-native-gesture-handler'
-import Animated, { useSharedValue, useAnimatedStyle, withSpring, runOnJS } from 'react-native-reanimated'
+import Animated, { useSharedValue, useAnimatedStyle, withSpring, runOnJS, cancelAnimation } from 'react-native-reanimated'
 
 function SwipeRow({ item, onDelete, onArchive }) {
   const translateX = useSharedValue(0)
+  const startX = useSharedValue(0)
   const ROW_HEIGHT = 72
   const DELETE_THRESHOLD = -120
   const ARCHIVE_THRESHOLD = 80
 
   const panGesture = Gesture.Pan()
     .activeOffsetX([-10, 10])
+    .onStart(() => {
+      cancelAnimation(translateX)
+      startX.value = translateX.value
+    })
     .onUpdate((e) => {
-      translateX.value = Math.max(-160, Math.min(80, e.translationX))
+      translateX.value = Math.max(-160, Math.min(80, startX.value + e.translationX))
     })
     .onEnd(() => {
       if (translateX.value < DELETE_THRESHOLD) {
-        translateX.value = withSpring(-500, { damping: 20 }, () => runOnJS(onDelete)(item.id))
-      } else if (translateX.value > ARCHIVE_THRESHOLD) {
-        translateX.value = withSpring(500, { damping: 20 }, () => runOnJS(onArchive)(item.id))
+        translateX.value = withSpring(-500, { damping: 20 }, (finished) => {
+          if (finished) runOnJS(onDelete)(item.id)
+        })
+      } else if (translateX.value >= ARCHIVE_THRESHOLD) {
+        translateX.value = withSpring(500, { damping: 20 }, (finished) => {
+          if (finished) runOnJS(onArchive)(item.id)
+        })
       } else {
         translateX.value = withSpring(0, { damping: 20 })
       }

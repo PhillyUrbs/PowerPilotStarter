@@ -6,11 +6,13 @@
 
 ## Font Pairing Catalog
 
-Each pairing is tested in Expo/React Native with `expo-font` + Tamagui's `createFont`. Choose based on the aesthetic direction from `design-planning.md`.
+Choose based on `design-planning.md`. For static files, map every used numeric weight to its loaded alias through the installed Tamagui `face` contract; loading separate aliases does not connect them automatically. Preserve host-provided font mappings.
 
 ### Pairing 1: Lora + Inter (Editorial)
 
 Best for: content-heavy apps, journaling, reading, note-taking. Serif headings create warmth; sans-serif UI stays functional.
+
+Spread the default steps under your own in every pairing below, `size: { ...defaultConfig.fonts.body.size, 4: 16 }`, and the same for `lineHeight`. Titles, values, and the shared parts use steps up to 9, and a font without them leaves that text unsized.
 
 ```tsx
 // tamagui.config.ts
@@ -18,6 +20,7 @@ import { createFont } from '@tamagui/core'
 
 const headingFont = createFont({
   family: 'Lora',
+  face:          { 400: { normal: 'Lora' }, 600: { normal: 'Lora-SemiBold' }, 700: { normal: 'Lora-Bold' } },
   size:          { 4: 16, 5: 20, 6: 24, 7: 28, 8: 34, 9: 42 },
   lineHeight:    { 4: 22, 5: 26, 6: 30, 7: 34, 8: 40, 9: 48 },
   weight:        { 4: '400', 6: '600', 7: '700' },
@@ -96,7 +99,7 @@ const monoFont = createFont({
 })
 ```
 
-Use `fontFamily="$mono"` for: IDs, timestamps, coordinates, measurements, serial numbers, currency amounts.
+Use the mono font for IDs, serial numbers, readings, and coordinates. Prices, dates, and times stay in Inter.
 
 ### Pairing 5: Playfair Display + Inter (Refined / Elegant)
 
@@ -118,18 +121,23 @@ Dark mode note: Playfair's thin strokes can disappear at small sizes on dark bac
 
 ## Font Loading Pattern
 
-Complete copy-paste block for `expo-font` + Tamagui wiring:
+Merge into the existing root/provider and splash lifecycle; do not replace host wiring or introduce a second splash owner. Runtime loading avoids a native rebuild. See [Expo font loading](https://docs.expo.dev/versions/v55.0.0/sdk/font/#usage).
 
 ```tsx
 // app/_layout.tsx
+import { PowerAppsProvider } from '@microsoft/power-apps-native-host'
 import { useFonts } from 'expo-font'
 import * as SplashScreen from 'expo-splash-screen'
 import { useEffect } from 'react'
+import { Text, useColorScheme } from 'react-native'
+
+import tamaguiConfig from '../tamagui.config'
 
 SplashScreen.preventAutoHideAsync()
 
 export default function RootLayout() {
-  const [fontsLoaded] = useFonts({
+  const colorScheme = useColorScheme()
+  const [fontsLoaded, fontError] = useFonts({
     // Replace with your chosen pairing
     Lora: require('../assets/fonts/Lora-Regular.ttf'),
     'Lora-SemiBold': require('../assets/fonts/Lora-SemiBold.ttf'),
@@ -137,37 +145,46 @@ export default function RootLayout() {
   })
 
   useEffect(() => {
-    if (fontsLoaded) SplashScreen.hideAsync()
-  }, [fontsLoaded])
+    if (fontsLoaded || fontError) SplashScreen.hideAsync()
+  }, [fontsLoaded, fontError])
 
+  if (fontError) return <Text accessibilityRole="alert">Unable to load app fonts: {fontError.message}</Text>
   if (!fontsLoaded) return null
 
   return (
-    <TamaguiProvider config={tamaguiConfig} defaultTheme={colorScheme}>
+    <PowerAppsProvider
+      // Keep the existing msalConfig, powerConfig, and schemaMap props.
+      tamaguiConfig={tamaguiConfig}
+      defaultTheme={colorScheme === 'dark' ? 'dark' : 'light'}
+    >
       {/* ... */}
-    </TamaguiProvider>
+    </PowerAppsProvider>
   )
 }
 ```
 
 ```tsx
 // tamagui.config.ts
-// Inside the Tamagui 2 + Config v5 customization markers.
+// Keep the existing imports, factory call, exports, and module augmentation.
+// Merge approved font keys into existing customConfig; preserve themes and other settings.
+import { createPowerAppsTamaguiConfig } from '@microsoft/power-apps-native-host/config/tamaguiConfig'
+import { defaultConfig } from '@tamagui/config/v5'
 import { createFont } from '@tamagui/core'
-import { animations } from '@tamagui/config/v5-rn'
 
 const headingFont = createFont({ /* from pairing above */ })
 const bodyFont = createFont({ /* from pairing above */ })
 
 const customConfig = {
-  ...defaultConfig,
-  animations,
   fonts: {
     ...defaultConfig.fonts,
     heading: headingFont,
     body: bodyFont,
+    mono: defaultConfig.fonts.body,
   },
 }
+
+export const tamaguiConfig = createPowerAppsTamaguiConfig(customConfig)
+export default tamaguiConfig
 ```
 
 Usage in components:
@@ -175,7 +192,7 @@ Usage in components:
 ```tsx
 <H3 fontFamily="$heading">Screen Title</H3>
 <Text fontFamily="$body" fontSize="$3" color="$color10">Metadata label</Text>
-<Paragraph fontFamily="$heading" fontSize="$5" lineHeight={28}>Body prose on detail screens</Paragraph>
+<Paragraph fontFamily="$heading" fontSize="$5" lineHeight="$6">Body prose on detail screens</Paragraph>
 ```
 
 ---
